@@ -1,1 +1,0 @@
-# sokcho-yangyang
