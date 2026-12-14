@@ -5544,6 +5544,9 @@ function passQuery(url){
     });
   } catch(e){}
 })();
+/* 밖에서도 쓰이던 두 함수는 그대로 전역에 남긴다(뒤에 붙는 패치·추적 스크립트 호환). */
+window.statOff = statOff;
+window.imOpen = imOpen;
 }
 /* ── 데이터 로드 후 실행 (2026-12-14) ────────────────────────────────
    DATA 는 ./data/site.json 에서 받아옵니다. 파일을 못 받으면 빈 자료로라도
