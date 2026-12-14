@@ -20,7 +20,7 @@ import html
 import json
 import re
 import sys
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from collections import Counter, OrderedDict
 from pathlib import Path
 
@@ -202,7 +202,12 @@ def _extract_array(src: str, varname: str):
 
 def load_data(repo: Path) -> dict:
     src = (repo / "index.html").read_text(encoding="utf-8")
-    data = _extract_object(src)
+    # 화면 자료가 data/site.json 으로 분리된 사이트(2026-12-14~, 구글봇 HTML 2MB 한도 대응)는 그 파일을 읽는다.
+    _dj = repo / "data" / "site.json"
+    if _dj.is_file():
+        data = json.loads(_dj.read_text(encoding="utf-8"))
+    else:
+        data = _extract_object(src)
     # 병의원 데이터가 별도 파일로 분리된 사이트(iksan, jeongeup 등) 병합
     for m in re.finditer(r'<script src="([^"]*data-[^"]+\.js)"', src):
         f = repo / m.group(1)
@@ -1107,7 +1112,8 @@ def build_trip_page(site: Site, tabs: list):
         if k.get("naver"):
             o["url"] = k["naver"]
         return o
-    ld = itemlist_ld(h1, site.base + path, items, tld)
+    # 구조화 데이터는 목록 표본 100건만 싣는다(전건은 본문에 있음). 400건이면 이 페이지만 +160KB.
+    ld = itemlist_ld(h1, site.base + path, items[:100], tld)
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1779,7 +1785,23 @@ def build_bus_page(site: Site, tabs: list):
 
 
 # ────────────────────────────────────────────────────────── 저장·sitemap
+def slim_map_urls(text: str) -> str:
+    """지도 검색 링크를 퍼센트 인코딩 대신 한글 그대로 적어 HTML 을 줄인다.
+
+    브라우저가 전송할 때 다시 인코딩하므로 실제로 열리는 URL 은 같다.
+    (2026-12-14 — 나들이 페이지가 구글봇 HTML 2MB 한도에 붙어 도입)
+    """
+    def fix(m):
+        u = unquote(m.group(0))
+        return u.replace("&", "%26").replace('"', "%22")
+    return re.sub(r'https://map\.naver\.com/p/search/[^"\s]*', fix, text)
+
+
 def write_page(repo: Path, path: str, html_text: str, dry=False):
+    if path.startswith("guide/trip"):
+        html_text = slim_map_urls(html_text)
+        # 블록 태그 사이의 줄바꿈·들여쓰기는 화면에 영향이 없어 지운다(같은 이유로 HTML 2MB 한도 대응).
+        html_text = re.sub(r">[ \t]*\n\s*<", "><", html_text)
     d = repo / path
     if not dry:
         d.mkdir(parents=True, exist_ok=True)
