@@ -206,6 +206,16 @@ def load_data(repo: Path) -> dict:
     _dj = repo / "data" / "site.json"
     if _dj.is_file():
         data = json.loads(_dj.read_text(encoding="utf-8"))
+        # 2MB 분할 샤드(site-2.json …)를 순서대로 이어 붙인다(2026-12-16)
+        _n = 2
+        while (repo / "data" / ("site-%d.json" % _n)).is_file():
+            _part = json.loads((repo / "data" / ("site-%d.json" % _n)).read_text(encoding="utf-8"))
+            for _k, _v in _part.items():
+                if isinstance(_v, list) and isinstance(data.get(_k), list):
+                    data[_k] = data[_k] + _v
+                else:
+                    data[_k] = _v
+            _n += 1
     else:
         data = _extract_object(src)
     # 병의원 데이터가 별도 파일로 분리된 사이트(iksan, jeongeup 등) 병합

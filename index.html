@@ -5743,9 +5743,24 @@ window.imOpen = imOpen;
       else res();
     });
   }
-  var load = fetch('./data/site.json', {cache:'no-cache'}).then(function(r){
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+  /* 2MB 분할(2026-12-16) — 자료를 site.json + site-2.json … 으로 나눠 담고, 받은 뒤 이어 붙인다. */
+  var FILES = ['site.json', 'site-2.json', 'site-3.json', 'site-4.json', 'site-5.json'];
+  var load = Promise.all(FILES.map(function(n){
+    return fetch('./data/' + n, {cache:'no-cache'}).then(function(r){
+      if (!r.ok) throw new Error(n + ' · HTTP ' + r.status);
+      return r.json();
+    });
+  })).then(function(parts){
+    var out = parts[0] || {};
+    for (var i = 1; i < parts.length; i++){
+      var p = parts[i] || {};
+      for (var k in p){
+        if (!Object.prototype.hasOwnProperty.call(p, k)) continue;
+        if (Array.isArray(out[k]) && Array.isArray(p[k])) out[k] = out[k].concat(p[k]);
+        else out[k] = p[k];
+      }
+    }
+    return out;
   });
   Promise.all([load, domReady()]).then(function(a){
     try { __siteBoot(a[0]); } catch(e){ console.error('[site] init error', e); }
